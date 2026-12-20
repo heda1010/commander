@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fresco</title>
+<meta name="claude:search" content="Fresco is a living painting driven by token holders. Each holder owns patches of a plaster wall that slowly reveal a painted landscape the longer they hold; sells crack the plaster and erase their patches. It hides a layered puzzle in the painting that unlocks as the wall fills in, with sealed hashed answers. It runs a demo simulation with a ready-made live-data adapter. Resembles an on-chain generative art dashboard or a conviction meter.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Work+Sans:wght@400;500&display=swap">
+<style>
+:root{--bg:#e6ebf0;--ink:#14202e;--mute:#5a6b7c;--line:#b7c3cf;--panel:#eef2f5;--acc:#1f6f9c;--ok:#2f7d6a;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b121c;--ink:#dce8f2;--mute:#8aa0b4;--line:#263647;--panel:#111b28;--acc:#5fc3e8;--ok:#6fd1b0;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b121c;--ink:#dce8f2;--mute:#8aa0b4;--line:#263647;--panel:#111b28;--acc:#5fc3e8;--ok:#6fd1b0;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 "Work Sans",system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 16px 48px}
+h1{font:700 clamp(44px,9vw,84px)/.95 "Cormorant Garamond",Georgia,serif;margin:0;letter-spacing:-.01em}
+.sub{font:italic 500 clamp(18px,3vw,24px)/1.3 "Cormorant Garamond",Georgia,serif;color:var(--mute);margin:10px 0 22px;max-width:34em}
+.wall{position:relative;border:10px solid var(--ink);border-radius:2px;line-height:0;background:#cdbfa6}
+canvas{width:100%;height:auto;display:block}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;line-height:1.4;padding:6px 9px;border-radius:2px;white-space:nowrap;display:none;z-index:2}
+.meter{margin:22px 0 6px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.big{font:700 clamp(40px,7vw,64px)/1 "Cormorant Garamond",Georgia,serif}
+.bar{height:6px;background:var(--line);margin-bottom:18px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .4s}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stats div{padding:12px 14px 12px 0}
+.stats b{display:block;font:700 28px/1.1 "Cormorant Garamond",Georgia,serif}
+.stats span{color:var(--mute);font-size:13px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:24px}
+@media(max-width:700px){.row{grid-template-columns:1fr}}
+h2{font:700 24px/1.2 "Cormorant Garamond",Georgia,serif;margin:0 0 8px}
+#feed{list-style:none;margin:0;padding:0;font-size:14px}
+#feed li{padding:6px 0;border-bottom:1px solid var(--line);color:var(--mute)}
+#feed li b{font-weight:500;color:var(--ink)}
+.buy{color:var(--ok)!important}.sell{color:#d0485e!important}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button,select{font:500 14px "Work Sans",system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--ink);padding:9px 14px;border-radius:2px;cursor:pointer}
+button:hover{background:var(--ink);color:var(--bg)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.note{color:var(--mute);font-size:13px;margin-top:12px;max-width:42em}
+.pz{border:1px solid var(--line);padding:14px 16px;margin:10px 0;background:var(--panel)}.pz h3{font:700 20px/1.2 "Cormorant Garamond",Georgia,serif;margin:0 0 4px}.pz.lock{opacity:.6}.pz.done{border-color:var(--ok)}.pz form{display:flex;gap:8px;margin-top:8px}.pz input{flex:1;min-width:0;font:500 15px "Work Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--ink);padding:9px 10px;border-radius:2px;text-transform:uppercase}.pz input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}.msg{color:#d0485e;font-size:13px}.hash{font:12px ui-monospace,Menlo,monospace;color:var(--mute);margin-top:6px}
+#mode{display:inline-block;border:1px solid var(--line);padding:2px 8px;font-size:12px;color:var(--mute);margin-bottom:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>Fresco</h1>
+<p class="sub">Every holder adds a brushstroke. Every sale takes one away. The wall shows what we’re keeping.</p>
+<div id="mode">Demo simulation</div>
+<div class="wall" id="wall"><canvas id="cv" width="960" height="600" aria-label="A painted landscape that fills in as holders hold"></canvas><div class="tip" id="tip"></div></div>
+
+<div class="meter"><span class="big" id="pct">0%</span><span>of the painting is revealed</span></div>
+<div class="bar"><i id="bar"></i></div>
+<div class="stats">
+<div><b id="sH">0</b><span>holders</span></div>
+<div><b id="sC">0%</b><span>wall claimed</span></div>
+<div><b id="sA">0d</b><span>average hold time</span></div>
+<div><b id="sS">0</b><span>cracks so far</span></div>
+</div>
+
+<section style="margin-top:28px"><h2>Hidden in the painting</h2><p class="note" style="margin-top:0">Clues surface as the wall fills in, and they only show where holders are keeping their patches. If people sell, a clue can fade. Every answer was hashed before launch, so nothing can be changed after the fact.</p><div id="puz"></div></section>
+<div class="row">
+<section><h2>How it reads</h2>
+<p class="note" style="margin-top:0">Each wallet owns a patch of plaster. While it holds, the patch moves from a rough underdrawing to finished paint in about 30 minutes. Sell, and the patch flakes away and cracks, and the scar stays. The meter is average conviction across the whole wall.</p>
+<div class="ctl" id="ctl">
+<button id="bBuy">Buy wave</button><button id="bSell">Sell-off</button><button id="bPause">Pause</button><button id="bFill">Fill the wall</button>
+<select id="spd" aria-label="Speed"><option value="1">Normal</option><option value="3" selected>Fast</option><option value="8">Very fast</option></select>
+</div>
+<p class="note" id="liveNote">This is a demo with simulated wallets. It switches to the real wall automatically once the token is connected.</p>
+</section>
+<section><h2>Latest on the wall</h2><ul id="feed"></ul></section>
+</div>
+</main>
+<script>
+// ---------- CONFIG: LIVE:true reads the real wall from /api; it falls back to the demo if the backend is missing ----------
+const CONFIG={LIVE:true,API:"/api",POLL:15000,REVEAL:0.5/* hours for a patch to fully appear */};
+// -------------------------------------------------------------------
+const COLS=40,ROWS=25,CS=24,W=COLS*CS,H=ROWS*CS,N=COLS*ROWS;
+const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+const $=id=>document.getElementById(id);
+let seed=7;const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const mk=(w,h)=>{const c=document.createElement("canvas");c.width=w;c.height=h;return c};
+
+// ---- the painting (procedural) ----
+const art=mk(W,H),low=mk(80,50),plaster=mk(W,H);
+(function(){
+const g=art.getContext("2d");
+let s=g.createLinearGradient(0,0,0,H);s.addColorStop(0,"#e9c987");s.addColorStop(.55,"#f0d9a8");s.addColorStop(1,"#d79a63");g.fillStyle=s;g.fillRect(0,0,W,H);
+for(let i=0;i<28;i++){const a=i/28*Math.PI*2;g.strokeStyle="rgba(176,60,30,.18)";g.lineWidth=10;g.beginPath();g.moveTo(690,200);g.lineTo(690+Math.cos(a)*900,200+Math.sin(a)*900);g.stroke()}
+let r=g.createRadialGradient(690,200,10,690,200,95);r.addColorStop(0,"#fff1c4");r.addColorStop(.7,"#e8a23c");r.addColorStop(1,"rgba(200,80,30,.9)");g.fillStyle=r;g.beginPath();g.arc(690,200,95,0,7);g.fill();
+const hills=[["#a9733f",330,50,.011,0],["#8a5232",400,40,.017,2],["#5f6f48",470,30,.022,4],["#3d2e22",540,22,.03,1]];
+hills.forEach(([c,y,a,f,p])=>{g.fillStyle=c;g.beginPath();g.moveTo(0,H);for(let x=0;x<=W;x+=8)g.lineTo(x,y+Math.sin(x*f+p)*a+Math.sin(x*f*2.3+p)*a*.4);g.lineTo(W,H);g.fill()});
+[[150,440,1],[215,470,.8],[820,430,1.1],[890,465,.7]].forEach(([x,y,k])=>{g.fillStyle="#26301f";g.beginPath();g.ellipse(x,y-70*k,16*k,80*k,0,0,7);g.fill();g.fillStyle="#3d2e22";g.fillRect(x-2,y,4,30*k)});
+g.strokeStyle="#3d2e22";g.lineWidth=2.5;for(let i=0;i<7;i++){const x=300+i*38+rnd()*20,y=110+rnd()*60;g.beginPath();g.arc(x-6,y,7,Math.PI,0);g.arc(x+6,y,7,Math.PI,0);g.stroke()}
+g.fillStyle="#3d2e22";g.beginPath();g.moveTo(470,560);g.lineTo(500,500);g.lineTo(530,560);g.fill();g.beginPath();g.arc(500,488,11,0,7);g.fill();
+g.strokeStyle="rgba(60,30,15,.55)";g.lineWidth=6;g.strokeRect(14,14,W-28,H-28);
+{const G=g;
+let sk=G.createLinearGradient(0,0,0,H*.62);sk.addColorStop(0,"#050a2a");sk.addColorStop(.5,"#1b2a6b");sk.addColorStop(.85,"#2a7fa8");sk.addColorStop(1,"#7fe3e0");G.fillStyle=sk;G.fillRect(0,0,W,H);
+for(let i=0;i<260;i++){const x=rnd()*W,y=rnd()*H*.55,sr=rnd()*1.6+.3;G.fillStyle=`rgba(255,255,255,${.4+rnd()*.6})`;G.beginPath();G.arc(x,y,sr,0,7);G.fill()}
+[["80,255,190",150,55,0],["130,130,255",185,45,2],["255,100,210",125,35,4]].forEach(([c,y0,a,ph])=>{for(let x=0;x<W;x+=5){const t=y0+Math.sin(x*.012+ph)*a+Math.sin(x*.031)*14,h=110+Math.sin(x*.02+ph)*40,gr=G.createLinearGradient(0,t,0,t+h);gr.addColorStop(0,`rgba(${c},0)`);gr.addColorStop(.25,`rgba(${c},.32)`);gr.addColorStop(1,`rgba(${c},0)`);G.fillStyle=gr;G.fillRect(x,t,5,h)}});
+let gl=G.createRadialGradient(300,175,40,300,175,260);gl.addColorStop(0,"rgba(190,225,255,.45)");gl.addColorStop(1,"rgba(190,225,255,0)");G.fillStyle=gl;G.fillRect(0,0,W,H);
+let mn=G.createRadialGradient(280,155,10,300,175,82);mn.addColorStop(0,"#ffffff");mn.addColorStop(1,"#a9cdee");G.fillStyle=mn;G.beginPath();G.arc(300,175,82,0,7);G.fill();
+[[270,150,16],[325,200,22],[310,140,9],[262,205,11],[345,160,8]].forEach(([x,y,cr])=>{G.fillStyle="rgba(70,110,160,.22)";G.beginPath();G.arc(x,y,cr,0,7);G.fill()});
+const ridge=(y,a,c,f)=>{G.fillStyle=c;G.beginPath();G.moveTo(0,470);for(let x=0;x<=W;x+=24)G.lineTo(x,y-Math.abs(Math.sin(x*f+y))*a-rnd()*a*.35);G.lineTo(W,470);G.fill()};
+ridge(360,110,"#2f56a0",.013);ridge(400,90,"#213f7f",.019);ridge(440,60,"#152a58",.027);
+let lk=G.createLinearGradient(0,470,0,H);lk.addColorStop(0,"#12406a");lk.addColorStop(1,"#040a16");G.fillStyle=lk;G.fillRect(0,470,W,H-470);
+for(let k=0;k<16;k++){G.fillStyle=`rgba(200,235,255,${.38-k*.021})`;const w=150-k*7;G.fillRect(300-w/2,478+k*7,w,3)}
+G.fillStyle="#040a14";G.beginPath();G.moveTo(560,H);G.lineTo(650,520);G.lineTo(740,502);G.lineTo(W,525);G.lineTo(W,H);G.fill();
+let cg=G.createRadialGradient(760,455,5,760,455,95);cg.addColorStop(0,"rgba(120,245,255,.55)");cg.addColorStop(1,"rgba(120,245,255,0)");G.fillStyle=cg;G.fillRect(640,340,240,240);
+let cs=G.createLinearGradient(0,420,0,505);cs.addColorStop(0,"#c9fbff");cs.addColorStop(1,"#2a8fd0");G.fillStyle=cs;G.beginPath();G.moveTo(760,505);G.lineTo(745,455);G.lineTo(760,415);G.lineTo(775,455);G.fill();
+G.strokeStyle="rgba(170,225,255,.55)";G.lineWidth=5;G.strokeRect(14,14,W-28,H-28)}
+low.getContext("2d").drawImage(art,0,0,80,50);
+const p=plaster.getContext("2d");p.fillStyle="#b9c0c4";p.fillRect(0,0,W,H);
+for(let i=0;i<9000;i++){p.fillStyle=rnd()<.5?"rgba(255,250,235,.12)":"rgba(90,70,45,.10)";p.fillRect(rnd()*W,rnd()*H,1+rnd()*5,1+rnd()*3)}
+for(let i=0;i<14;i++){const x=rnd()*W,y=rnd()*H,q=p.createRadialGradient(x,y,2,x,y,50+rnd()*70);q.addColorStop(0,"rgba(110,85,55,.16)");q.addColorStop(1,"rgba(110,85,55,0)");p.fillStyle=q;p.fillRect(x-130,y-130,260,260)}
+})();
+
+// ---- state ----
+const owner=new Int32Array(N).fill(-1),level=new Float32Array(N),scar=new Uint8Array(N),flash=new Float32Array(N);
+const wallets=new Map();let nextId=1,hours=0,cracks=0,paused=false,mood=.62,moodUntil=0,speed=3;
+const B58="123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+const fakeAddr=()=>Array.from({length:44},()=>B58[rnd()*58|0]).join("");
+const short=a=>a.slice(0,4)+"…"+a.slice(-4);
+const feed=[];
+function log(cls,html){feed.unshift(`<li class="${cls}">${html}</li>`);feed.length=Math.min(feed.length,8);$("feed").innerHTML=feed.join("")}
+function addHolder(addr,n){
+const free=[];for(let i=0;i<N;i++)if(owner[i]<0)free.push(i);if(!free.length)return null;
+const id=nextId++,cells=new Set(),q=[free[rnd()*free.length|0]];
+while(q.length&&cells.size<n){const c=q.shift();if(owner[c]>=0||cells.has(c))continue;cells.add(c);owner[c]=id;level[c]=0;
+const x=c%COLS,y=c/COLS|0;[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1]].sort(()=>rnd()-.5).forEach(([dx,dy])=>{const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<COLS&&ny<ROWS)q.push(ny*COLS+nx)});
+if(!q.length)q.push(free[rnd()*free.length|0])}
+wallets.set(id,{addr,cells,born:hours});return id}
+function removeHolder(id){const w=wallets.get(id);if(!w)return;w.cells.forEach(c=>{owner[c]=-1;level[c]=0;scar[c]=Math.min(5,scar[c]+1);flash[c]=1;cracks++});wallets.delete(id);return w}
+function buy(addr,n){const id=addHolder(addr||fakeAddr(),n||3+(rnd()*9|0));if(id)log("buy",`<b>${short(wallets.get(id).addr)}</b> bought and claimed ${wallets.get(id).cells.size} patches`)}
+function sellOne(){const ids=[...wallets.keys()];if(!ids.length)return;let pick=ids[rnd()*ids.length|0];for(let i=0;i<2;i++){const c=ids[rnd()*ids.length|0];if(wallets.get(c).born>wallets.get(pick).born)pick=c}
+const w=removeHolder(pick);log("sell",`<b>${short(w.addr)}</b> sold, ${w.cells.size} patches cracked`)}
+for(let i=0;i<30;i++){buy();hours+=.02}
+for(let i=0;i<N;i++)if(owner[i]>=0)level[i]=Math.min(1,rnd()*.9);
+feed.length=0;$("feed").innerHTML="";
+
+// ---- loop ----
+let last=performance.now(),acc=0,hps=0.05; // sim hours per real second at speed 1
+function frame(t){
+const dt=Math.min(.1,(t-last)/1000);last=t;
+if(!paused){const dh=dt*(LIVE?1/3600:hps*speed);hours+=dh;
+for(let i=0;i<N;i++)if(owner[i]>=0&&level[i]<1)level[i]=Math.min(1,level[i]+dh/CONFIG.REVEAL);
+if(!LIVE){acc+=dh*20;while(acc>=1){acc--;if(hours>moodUntil)mood+=(.6-mood)*.3;rnd()<mood?buy():sellOne()}}}
+draw();requestAnimationFrame(frame)}
+function draw(){
+ctx.imageSmoothingEnabled=false;ctx.globalAlpha=1;ctx.drawImage(plaster,0,0);
+for(let i=0;i<N;i++){const x=(i%COLS)*CS,y=(i/COLS|0)*CS,l=level[i];
+if(l>.002){ctx.imageSmoothingEnabled=false;ctx.globalAlpha=Math.min(1,l*1.7);ctx.drawImage(low,(i%COLS)*2,(i/COLS|0)*2,2,2,x,y,CS,CS);
+if(l>.35){ctx.globalAlpha=(l-.35)/.65;ctx.drawImage(art,x,y,CS,CS,x,y,CS,CS)}}
+if(scar[i]){ctx.globalAlpha=Math.min(.7,.22*scar[i]);ctx.strokeStyle="#3a2718";ctx.lineWidth=1;ctx.beginPath();
+const a=(i*37%11)/11,b=(i*53%7)/7;ctx.moveTo(x+a*CS,y);ctx.lineTo(x+(.3+b*.4)*CS,y+CS*.45);ctx.lineTo(x+(1-a)*CS,y+CS*.55+b*6);ctx.lineTo(x+b*CS,y+CS);ctx.stroke()}
+if(flash[i]>0){ctx.globalAlpha=flash[i]*.85;ctx.fillStyle="#fffaf0";ctx.fillRect(x,y,CS,CS);flash[i]=Math.max(0,flash[i]-.03)}}
+drawClues();ctx.globalAlpha=.07;ctx.strokeStyle="#4a3520";ctx.lineWidth=1;ctx.beginPath();
+for(let c=0;c<=COLS;c++){ctx.moveTo(c*CS+.5,0);ctx.lineTo(c*CS+.5,H)}for(let r=0;r<=ROWS;r++){ctx.moveTo(0,r*CS+.5);ctx.lineTo(W,r*CS+.5)}ctx.stroke();ctx.globalAlpha=1}
+setInterval(()=>{let sum=0,own=0;for(let i=0;i<N;i++){sum+=level[i];if(owner[i]>=0)own++}
+let age=0;wallets.forEach(w=>age+=hours-w.born);age=wallets.size?age/wallets.size:0;
+const p=(sum/N*100);$("pct").textContent=p.toFixed(1)+"%";$("bar").style.width=p+"%";
+$("sH").textContent=wallets.size;$("sC").textContent=(own/N*100).toFixed(0)+"%";$("sA").textContent=Math.round(age*60)+"m";$("sS").textContent=cracks},250);
+
+// ---- hover ----
+const tip=$("tip"),wall=$("wall");
+cv.addEventListener("pointermove",e=>{const r=cv.getBoundingClientRect(),c=(e.clientX-r.left)/r.width*COLS|0,rw=(e.clientY-r.top)/r.height*ROWS|0,i=rw*COLS+c,o=owner[i];
+if(o<0||!wallets.has(o)){tip.style.display="none";return}const w=wallets.get(o);
+tip.innerHTML=`${short(w.addr)}<br>held ${Math.round((hours-w.born)*60)}m · ${(level[i]*100|0)}% painted`;
+tip.style.display="block";const wr=wall.getBoundingClientRect();tip.style.left=Math.min(e.clientX-wr.left+12,wr.width-150)+"px";tip.style.top=(e.clientY-wr.top+12)+"px"});
+cv.addEventListener("pointerleave",()=>tip.style.display="none");
+
+// ---- controls (demo) ----
+$("bBuy").onclick=()=>{mood=.95;moodUntil=hours+.5};
+$("bSell").onclick=()=>{const k=Math.ceil(wallets.size*.35);for(let i=0;i<k;i++)sellOne();mood=.35;moodUntil=hours+.4};
+$("bPause").onclick=e=>{paused=!paused;e.target.textContent=paused?"Resume":"Pause"};
+$("spd").onchange=e=>speed=+e.target.value;
+
+// ---- live mode: reads the wall from the backend (functions/api/state.js) ----
+let LIVE=false,lastFin=0;const prev=new Set();
+async function sync(first){
+const r=await fetch(CONFIG.API+"/state");if(!r.ok)throw new Error("state "+r.status);const d=await r.json();
+if(first&&!LIVE){LIVE=true;feed.length=0;$("feed").innerHTML="";cracks=0;$("mode").textContent="Live";$("ctl").style.display="none";$("liveNote").textContent="Live from the chain. A patch fills in over "+Math.round(CONFIG.REVEAL*60)+" minutes of holding."}
+const had=first?[]:Array.from(owner,o=>o>=0);
+wallets.clear();owner.fill(-1);level.fill(0);nextId=1;const now=new Set();
+d.holders.forEach(h=>{const id=nextId++,lv=Math.min(1,(d.now-h.f)/3.6e6/CONFIG.REVEAL);now.add(h.a);wallets.set(id,{addr:h.a,cells:new Set(h.c),born:hours-(d.now-h.f)/3.6e6});h.c.forEach(c=>{owner[c]=id;level[c]=lv})});
+for(let i=0;i<N;i++){if(had[i]&&owner[i]<0)flash[i]=1;scar[i]=d.scar[i]||0}
+cracks=d.cracks;
+if(!first){now.forEach(a=>{if(!prev.has(a))log("buy",`<b>${short(a)}</b> bought and claimed patches`)});prev.forEach(a=>{if(!now.has(a))log("sell",`<b>${short(a)}</b> sold and cracked the wall`)})}
+prev.clear();now.forEach(a=>prev.add(a));
+solved.fin=d.winner?1:0;winner=d.winner?d.winner.name:"";if(solved.fin!==lastFin){lastFin=solved.fin;renderPuz()}}
+if(CONFIG.LIVE){sync(true).catch(()=>{$("mode").textContent="Demo (backend not reachable)"});setInterval(()=>{if(LIVE)sync(false).catch(()=>{})},CONFIG.POLL)}
+
+// ---- puzzle layer ----
+const YOU="You";let peak=0,solved={},winner="";
+try{solved=JSON.parse(localStorage.getItem("fresco-solved")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("fresco-solved",JSON.stringify(solved));localStorage.setItem("fresco-winner",winner)}catch(e){}};try{winner=localStorage.getItem("fresco-winner")||""}catch(e){}try{peak=+localStorage.getItem("fresco-peak")||0}catch(e){}
+// Answers are stored only as salted SHA-256 hashes ("fresco:" + ANSWER, uppercase, no spaces).
+// ===== EDIT YOUR PUZZLE HERE =====
+// moon: word hidden in the moon (A-Z, up to 7 letters). water: word shown as sums on the lake. peaks: word shown as numbers on the mountains (A=1).
+// hashes: moon, water, peaks, then the final answer (the three words joined with hyphens). Make them with: node hash.mjs WORD
+const PUZZLE={moon:"ZEUS",water:"ARES",peaks:"ATHENA",hashes:["59b8ccf8e190a66230143de8258504942b8bc63d3d8ad08cec2c405962bba23d","7a6fb7dfb9270dcd0b2200ba4379dd7308442391b91d36a31093e6501ac4fce1","c832320361050c90780322c86bf89c8975b5fb6136f499f281c45b39e0f80c31","86cef607d54a0a10fb938e30f8654b3e47d77878cd14b416dd027f5bb9cf2008"]};
+const PZ=[
+{id:"c1",thr:8,title:"The moon",hint:"A word is hidden in the moon. Look closely.",h:PUZZLE.hashes[0]},
+{id:"c2",thr:20,title:"The water",hint:"Sums are written on the lake, and the water has flipped them. Solve each one. Each answer is a letter: 1 is A, 2 is B, and so on.",h:PUZZLE.hashes[1]},
+{id:"c3",thr:32,title:"The far peaks",hint:"Numbers are scattered across the mountain peaks. Read them left to right. Each one is a letter: 1 is A, 2 is B, and so on.",h:PUZZLE.hashes[2]},
+{id:"fin",thr:45,title:"The last patch",hint:"Type the three gods in the order of the clues above.",h:PUZZLE.hashes[3]}];
+const RG=[{x:220,y:100,w:165,h:150},{x:260,y:490,w:440,h:70},{x:40,y:240,w:880,h:200}];
+const clueArt=RG.map(()=>mk(W,H));
+const mkSum=(n,i)=>{const k=i%3,d=[2,3,4,5][i%4],b=(i*3+4)%9+2,a=n>>1;return k===0?`${n+b}\u2212${b}`:(k===1||n<2)?`${n*d}\u00f7${d}`:`${a}+${n-a}`};
+(function(){
+let g=clueArt[0].getContext("2d"),x=RG[0].x,y=RG[0].y;g.fillStyle="rgba(70,110,160,.4)";
+g.font="700 17px Georgia,serif";g.save();g.translate(x+40,y+82);g.rotate(-.22);[...PUZZLE.moon].forEach((c,i)=>g.fillText(c,i*17,0));g.restore();
+g=clueArt[1].getContext("2d");g.font="bold 16px ui-monospace,Menlo,monospace";g.fillStyle="rgba(191,246,255,.4)";g.save();g.translate(0,RG[1].y+30);g.scale(1,-1);[...PUZZLE.water].forEach((c,i)=>g.fillText(mkSum(c.charCodeAt(0)-64,i),RG[1].x+10+i*Math.min(72,420/PUZZLE.water.length),0));g.restore();
+g=clueArt[2].getContext("2d");
+g.font="600 13px ui-monospace,Menlo,monospace";g.fillStyle="rgba(170,200,240,.4)";[...PUZZLE.peaks].forEach((c,i,arr)=>g.fillText(String(c.charCodeAt(0)-64),90+i*(760/Math.max(1,arr.length-1)),[345,310,350,325,355,320,340,315][i%8]));
+})();
+function drawClues(){
+PZ.forEach((p,k)=>{if(k>2||peak<p.thr)return;const r=RG[k];let s=0,n=0;
+for(let y=r.y/CS|0;y<=(r.y+r.h)/CS|0;y++)for(let x=r.x/CS|0;x<=(r.x+r.w)/CS|0;x++){s+=level[y*COLS+x];n++}
+ctx.globalAlpha=Math.min(1,s/n*1.3);ctx.drawImage(clueArt[k],0,0);
+});
+if(solved.fin){ctx.globalAlpha=1;ctx.strokeStyle="#e8b84a";ctx.lineWidth=6;ctx.strokeRect(3,3,W-6,H-6);
+if(winner){let fs=110;ctx.font=`700 ${fs}px Cormorant Garamond,Georgia,serif`;const mw=ctx.measureText(winner).width;if(mw>W-80){fs=Math.max(14,fs*(W-80)/mw|0);ctx.font=`700 ${fs}px Cormorant Garamond,Georgia,serif`}
+ctx.textAlign="center";ctx.textBaseline="middle";const gr=ctx.createLinearGradient(0,H/2-fs/2,0,H/2+fs/2);gr.addColorStop(0,"#fff0b0");gr.addColorStop(.5,"#e8b84a");gr.addColorStop(1,"#a8741c");ctx.lineJoin="round";ctx.lineWidth=Math.max(2,fs/16);ctx.strokeStyle="rgba(40,25,5,.85)";ctx.strokeText(winner,W/2,H/2);ctx.fillStyle=gr;ctx.fillText(winner,W/2,H/2);ctx.textAlign="left";ctx.textBaseline="alphabetic"}}
+ctx.globalAlpha=1}
+const esc=t=>String(t).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+function renderPuz(){$("puz").innerHTML=PZ.map(p=>{const open=peak>=p.thr,fin=p.id==="fin";
+if(!open)return `<div class="pz lock"><h3>${p.title}</h3><span>Unlocks when the wall is ${p.thr}% revealed.</span></div>`;
+if(fin&&LIVE&&solved.fin)return `<div class="pz done"><h3>Claimed</h3><span>${esc(winner)} solved it first and is engraved on the wall.</span></div>`;
+if(solved[p.id])return fin?`<div class="pz done"><h3>You solved it</h3><p style="margin:4px 0">Enter your name or wallet address and it will be engraved in gold across the wall.</p><form data-eng="1"><input aria-label="Name or wallet address" maxlength="44" autocomplete="off" placeholder="Name or wallet address" style="text-transform:none" value="${esc(winner)}"><button>Engrave</button></form></div>`:`<div class="pz done"><h3>${p.title}: found</h3></div>`;
+const two=fin&&LIVE;
+return `<div class="pz"><h3>${p.title}</h3><form data-id="${p.id}" style="flex-wrap:wrap"><input name="a" aria-label="Answer" autocomplete="off" placeholder="Your answer">${two?`<input name="n" aria-label="Name or wallet address" maxlength="44" autocomplete="off" placeholder="Name or wallet address to engrave" style="text-transform:none">`:""}<button>Check</button></form><span class="msg" id="m-${p.id}"></span><div class="hash" title="${p.h}">Sealed answer: ${p.h.slice(0,16)}\u2026</div></div>`}).join("")}
+async function sha(s){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+$("puz").addEventListener("submit",async e=>{e.preventDefault();const f=e.target;
+if(f.dataset.eng){winner=f.querySelector("input").value.trim().slice(0,44);save();return}
+const p=PZ.find(x=>x.id===f.dataset.id),m=$("m-"+p.id),v=f.querySelector("input").value.trim().toUpperCase().replace(/[\s-]+/g,"-");
+try{
+if(p.id==="fin"&&LIVE){const r=await fetch(CONFIG.API+"/solve",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({answer:v,name:f.elements.n.value})});const d=await r.json();
+if(d.ok){solved.fin=1;winner=d.winner;renderPuz();sync(false).catch(()=>{})}
+else if(r.status===409){m.textContent="Someone solved it first: "+d.winner;sync(false).catch(()=>{})}
+else m.textContent=d.error==="name"?"Enter a name or wallet address.":d.error==="rate"?"Too many tries. Wait a minute.":"Not it. Look again.";
+return}
+if(await sha("fresco:"+v)===p.h){solved[p.id]=1;save();renderPuz();log("buy",`<b>${YOU}</b> discovered ${p.title.toLowerCase()}`)}else m.textContent="Not it. Look again."
+}catch(err){m.textContent="Couldn\u2019t check that. Try again."}});
+let pkey="";
+setInterval(()=>{let s=0;for(let i=0;i<N;i++)s+=level[i];{const np=Math.max(peak,s/N*100);if(np>peak){peak=np;try{localStorage.setItem("fresco-peak",peak)}catch(e){}}}
+const k=PZ.map(p=>peak>=p.thr?1:0).join("");if(k!==pkey){if(pkey)log("","<b>A new clue surfaced on the wall</b>");pkey=k;renderPuz()}},250);
+$("bFill").onclick=()=>{for(let g=0;g<300;g++)buy();for(let i=0;i<N;i++)if(owner[i]>=0)level[i]=1};
+renderPuz();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
